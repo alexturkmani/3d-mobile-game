@@ -81,7 +81,7 @@ The character bodies are adapted from "Military Male 03", "Police Male 02" and "
 avatar library (MIT License, text in `licenses/`): insignia removed, simplified, re-posed and re-weighted for this game's
 skeleton.
 
-Store text, artwork and the privacy policy are in `store/`.
+Store text and artwork are in `store/`. The score server serves the privacy policy at `/privacy`.
 
 Add `#debug` to the URL for frame rate, draw calls and quality level.
 `#debugq0` to `#debugq4` pins the quality level (0 is highest); otherwise it adapts to the device.
