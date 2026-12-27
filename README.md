@@ -1,7 +1,8 @@
 # Quayfall
 
 One-thumb, portrait 3D third-person tactical shooter in a single file, `index.html`.
-Everything except Three.js (r170, from jsDelivr) is generated at load: textures, models, sky, audio.
+Three.js (r170) comes from jsDelivr. The player model is embedded; every other model, texture, sound and both maps are
+generated at load.
 
 Run it by opening `index.html`, or serve the folder and open it on a phone:
 
@@ -27,6 +28,25 @@ upgrade offers and twist, with permanent upgrades switched off.
 Tuning lives in tables in `index.html`: `WEAPONS`, `STATS` (enemies), `UPGRADES`, `PERKS`, `TWISTS`,
 `MISSIONS`, `OUTFITS` and `ASSIST` (aim help).
 
+## Maps
+
+`MAPS` lists them, `THEME` sets light and fog, and `buildQuay` / `buildFrost` lay them out. `setMap(id)` swaps the arena and
+refills collision, lamps, paths and cover. The daily run picks its map from the date.
+
+## Online leaderboard
+
+Off until you connect a database. Until then the Scores screen shows the best runs on the device.
+
+1. Create a free project at supabase.com.
+2. In its SQL editor, paste all of `online/leaderboard.sql` and press Run.
+3. Put the project URL (`https://….supabase.co`) and the **publishable** key in `online/config.json`. That key is meant to be
+   public. Never put a secret key there; the build refuses it.
+4. Rebuild the app.
+
+Players join by choice, get a generated callsign, and can delete their scores in the game. Scores made offline are sent later.
+The database rejects impossible scores, but the game runs on the player's phone, so a determined cheat can still post a
+believable false one. Remove one in the Supabase table editor.
+
 ## Android app
 
 `index.html` is the whole game. The app wraps it with Capacitor and bundles the 3D engine so it runs offline.
@@ -44,6 +64,9 @@ Raise `versionCode` in `android/app/build.gradle` for every upload.
 
 Fonts (Big Shoulders Stencil and Display, Barlow Semi Condensed) are embedded in `index.html` under the SIL Open
 Font License; the license texts are in `licenses/`.
+
+The player model is adapted from "Military Male 03" in the Microsoft Rocketbox avatar library (MIT License, text in
+`licenses/`): insignia removed, re-posed and re-weighted for this game's skeleton.
 
 Store text, artwork and the privacy policy are in `store/`.
 
