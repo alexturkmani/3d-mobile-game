@@ -18,6 +18,7 @@ Drag to move and turn. Line up a target and your soldier opens fire. Flick to do
 - Permanent upgrades, missions, ranks and outfits
 - A new daily run every day, with the same waves for everyone, to compare with friends
 - Online leaderboards for each map and for today's run (leave this line out while `online/config.json` is empty)
+- Music that builds with the fight
 - Plays offline. No adverts, no purchases, no account
 
 **Category:** Action

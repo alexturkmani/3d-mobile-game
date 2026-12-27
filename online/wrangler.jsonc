@@ -1,0 +1,9 @@
+// Settings for the score server. `npx wrangler deploy` in this folder creates the database and publishes the server.
+{
+  "name": "quayfall-scores",
+  "main": "worker.js",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": true,
+  "d1_databases": [{ "binding": "DB" }],
+  "triggers": { "crons": ["17 3 * * *"] }
+}

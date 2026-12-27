@@ -19,16 +19,12 @@ await vendor('build/three.module.min.js');
 for (const [, spec] of html.matchAll(/from 'three\/addons\/([^']+)'/g)) await vendor('examples/jsm/' + spec);
 
 html = html.replaceAll(`https://cdn.jsdelivr.net/npm/three@${wanted}/`, './three/');
-// Online scores: online/config.json holds the Supabase project address and its publishable key. Empty means scores stay on the device.
-const { url = '', key = '' } = JSON.parse(await readFile(join(root, 'online/config.json'), 'utf8')), slot = '{"url":"","key":""}';
-if (url || key) {
-  if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url)) throw new Error('online/config.json: url should look like https://abcdefgh.supabase.co, with nothing after it');
-  let role = ''; try { role = JSON.parse(Buffer.from(key.split('.')[1], 'base64url').toString()).role; } catch {}
-  if (!/^sb_publishable_[\w-]+$/.test(key) && role !== 'anon') throw new Error('online/config.json: use the publishable key. A secret key must never go into the app');
-  if (html.split(slot).length !== 2) throw new Error('index.html has no place for the online settings');
-}
+// Online scores: online/config.json holds the address of the score server (see README). Empty means scores stay on the device.
+const { url = '' } = JSON.parse(await readFile(join(root, 'online/config.json'), 'utf8')), slot = '{"url":""}';
+if (url && !/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(url)) throw new Error('online/config.json: url should look like https://quayfall-scores.yourname.workers.dev, with nothing after it');
+if (html.split(slot).length !== 2) throw new Error('index.html has no place for the online settings');
 if (/https?:\/\/(?!www\.w3\.org)/.test(html)) throw new Error('index.html still points at the network');
-if (url) html = html.replace(slot, () => JSON.stringify({ url, key }));
+if (url) html = html.replace(slot, () => JSON.stringify({ url }));
 await writeFile(join(out, 'index.html'), html);
 await cp(join(root, 'licenses'), join(out, 'licenses'), { recursive: true });
 console.log(`www/ ready: ${done.size} engine files, three ${have}, online scores ${url ? 'on' : 'off'}`);

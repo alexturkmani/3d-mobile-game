@@ -1,8 +1,8 @@
 # Quayfall
 
 One-thumb, portrait 3D third-person tactical shooter in a single file, `index.html`.
-Three.js (r170) comes from jsDelivr. The player model is embedded; every other model, texture, sound and both maps are
-generated at load.
+Three.js (r170) comes from jsDelivr. The character bodies are embedded; their gear, the music, sounds and both
+maps are generated at load.
 
 Run it by opening `index.html`, or serve the folder and open it on a phone:
 
@@ -17,7 +17,7 @@ Run it by opening `index.html`, or serve the folder and open it on a phone:
 | Pause | Button, top right | Esc / P |
 | Reload | Automatic | R, or automatic |
 
-The pause menu has restart, aim assist (light or medium), sound and vibration.
+The pause menu has restart, aim assist (light or medium), sound, music and vibration.
 
 ## How a run works
 
@@ -35,17 +35,29 @@ refills collision, lamps, paths and cover. The daily run picks its map from the 
 
 ## Online leaderboard
 
-Off until you connect a database. Until then the Scores screen shows the best runs on the device.
+Off until you connect a score server. Until then the Scores screen shows the best runs on the device. The server is
+`online/worker.js`, a Cloudflare Worker with a D1 database. Cloudflare's free plan is enough to start.
 
-1. Create a free project at supabase.com.
-2. In its SQL editor, paste all of `online/leaderboard.sql` and press Run.
-3. Put the project URL (`https://….supabase.co`) and the **publishable** key in `online/config.json`. That key is meant to be
-   public. Never put a secret key there; the build refuses it.
-4. Rebuild the app.
+In the Cloudflare dashboard, which also works on a phone:
 
-Players join by choice, get a generated callsign, and can delete their scores in the game. Scores made offline are sent later.
-The database rejects impossible scores, but the game runs on the player's phone, so a determined cheat can still post a
-believable false one. Remove one in the Supabase table editor.
+1. Create a free account at cloudflare.com and open **Workers & Pages**.
+2. Under **D1 SQL Database**, create a database called `quayfall-scores`.
+3. Create a Worker called `quayfall-scores` from the Hello World template. Choose **Edit code**, replace everything with
+   `online/worker.js`, and deploy.
+4. In the Worker's **Settings > Bindings**, add a D1 database with the variable name `DB`, choose `quayfall-scores`, and deploy.
+5. Open the Worker's address. It should say "Quayfall scores are up."
+6. Put that address in `online/config.json` (`https://quayfall-scores.yourname.workers.dev`) and rebuild the app.
+
+Or, on a computer, run `npx wrangler deploy` inside `online/`; it creates the database too.
+
+There is no key. Players join by choice, get a generated callsign, and can delete their scores in the game. Scores made
+offline are sent later. The server rejects impossible scores, but the game runs on the player's phone, so a determined cheat
+can still post a believable false one. Delete it in the D1 console.
+
+## Music and training
+
+Music is played live by `music` from the chord tables in `SONGS`; layers come in as the fight heats up. The first run opens
+with the lessons in `LESSONS`. They can be replayed from Settings. While `#debug` is on, add `train` to see them.
 
 ## Android app
 
@@ -65,8 +77,9 @@ Raise `versionCode` in `android/app/build.gradle` for every upload.
 Fonts (Big Shoulders Stencil and Display, Barlow Semi Condensed) are embedded in `index.html` under the SIL Open
 Font License; the license texts are in `licenses/`.
 
-The player model is adapted from "Military Male 03" in the Microsoft Rocketbox avatar library (MIT License, text in
-`licenses/`): insignia removed, re-posed and re-weighted for this game's skeleton.
+The character bodies are adapted from "Military Male 03", "Police Male 02" and "Delivery Male 01" in the Microsoft Rocketbox
+avatar library (MIT License, text in `licenses/`): insignia removed, simplified, re-posed and re-weighted for this game's
+skeleton.
 
 Store text, artwork and the privacy policy are in `store/`.
 
