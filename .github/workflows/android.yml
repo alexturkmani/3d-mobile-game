@@ -1,0 +1,32 @@
+name: Android build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'claude/**']
+    paths: [index.html, 'android/**', 'scripts/**', package.json, package-lock.json, capacitor.config.json, .github/workflows/android.yml]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci
+      - run: npm run android
+      - run: chmod +x gradlew && ./gradlew --no-daemon assembleDebug bundleRelease
+        working-directory: android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quayfall-test-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quayfall-release-unsigned
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error

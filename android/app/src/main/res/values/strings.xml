@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Quayfall</string>
+    <string name="title_activity_main">Quayfall</string>
+    <string name="package_name">com.quayfall.game</string>
+    <string name="custom_url_scheme">com.quayfall.game</string>
+</resources>

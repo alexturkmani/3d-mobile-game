@@ -1,0 +1,7 @@
+{
+  "appId": "com.quayfall.game",
+  "appName": "Quayfall",
+  "webDir": "www",
+  "backgroundColor": "#0b1118",
+  "android": { "allowMixedContent": false }
+}
