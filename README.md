@@ -9,11 +9,17 @@ Run it by opening `index.html`, or serve the folder and open it on a phone:
 
 | | Phone | Desktop |
 |---|---|---|
-| Move | Drag anywhere in the lower two thirds | WASD / arrows |
-| Aim and fire | Automatic | Automatic; hold left mouse to fire at the cursor |
+| Move | Drag anywhere in the lower two thirds; a light drag turns on the spot | WASD / arrows |
+| Aim | Turn toward an enemy; the gun settles and fires once they are near your sights | Mouse, or hold left button to fire freely |
+| Back off while firing | Pull straight back while locked on | S |
 | Dodge | Double-tap or flick | Space / Shift |
-| Turn camera | Follows movement and target | Q / E, or right-drag |
-| Reload / pause | Automatic | R / Esc |
+| Pause | Button, top right | Esc / P |
+| Reload | Automatic | R, or automatic |
+
+The pause menu has restart, aim assist (light or medium), sound and vibration.
+
+Each wave you clear hands you the next of 12 guns, from pistol to minigun, after which they return as
+stronger marks. The ladder is the `WEAPONS` table; aim help is the `ASSIST` table.
 
 Add `#debug` to the URL for frame rate, draw calls and quality level.
 `#debugq0` to `#debugq4` pins the quality level (0 is highest); otherwise it adapts to the device.
