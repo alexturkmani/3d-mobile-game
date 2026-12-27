@@ -1,5 +1,5 @@
 // Builds www/ for the app: index.html plus a local copy of the 3D engine, so the game runs with no connection.
-import { mkdir, readFile, writeFile, rm } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, rm, cp } from 'node:fs/promises';
 import { dirname, join, posix } from 'node:path';
 
 const root = new URL('..', import.meta.url).pathname, out = join(root, 'www'), three = join(root, 'node_modules/three');
@@ -21,4 +21,5 @@ for (const [, spec] of html.matchAll(/from 'three\/addons\/([^']+)'/g)) await ve
 html = html.replaceAll(`https://cdn.jsdelivr.net/npm/three@${wanted}/`, './three/');
 if (/https?:\/\/(?!www\.w3\.org)/.test(html)) throw new Error('index.html still points at the network');
 await writeFile(join(out, 'index.html'), html);
+await cp(join(root, 'licenses'), join(out, 'licenses'), { recursive: true });
 console.log(`www/ ready: ${done.size} engine files, three ${have}`);

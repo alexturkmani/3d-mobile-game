@@ -42,6 +42,9 @@ To sign a release, create `android/keystore.properties` with `storeFile`, `store
 `keyPassword`. Never commit it or the keystore, and keep a backup of both.
 Raise `versionCode` in `android/app/build.gradle` for every upload.
 
+Fonts (Big Shoulders Stencil and Display, Barlow Semi Condensed) are embedded in `index.html` under the SIL Open
+Font License; the license texts are in `licenses/`.
+
 Store text, artwork and the privacy policy are in `store/`.
 
 Add `#debug` to the URL for frame rate, draw calls and quality level.
