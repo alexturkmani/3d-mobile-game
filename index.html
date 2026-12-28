@@ -230,7 +230,7 @@ const wrap = a => { a = (a + PI) % TAU; return a < 0 ? a + PI : a - PI; };
 const rnd = (a = 1, b) => b === undefined ? random() * a : a + random() * (b - a);
 const spread = a => (random() - .5) * 2 * a;
 const seeded = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-const opts = { assist: 'light', sound: true, music: true, vibe: true }; try { Object.assign(opts, JSON.parse(localStorage.getItem('bwq-opts') || '{}')); } catch {}
+const opts = { assist: 'light', sound: true, music: 'rock', vibe: true }; try { Object.assign(opts, JSON.parse(localStorage.getItem('bwq-opts') || '{}')); } catch {} if (opts.music === true) opts.music = 'rock';
 const buzz = p => { if (opts.vibe) navigator.vibrate?.(p); };
 /** Report loading progress and give the browser a moment to paint it. */
 const progress = k => { $('load').firstChild.style.transform = `translateX(${(k - 1) * 100}%)`; return new Promise(r => setTimeout(r, 16)); };
@@ -1899,14 +1899,52 @@ const MIN = [0, 3, 7], MAJ = [0, 4, 7], SONGS = { // key = MIDI root; prog = [se
   menu: { bpm: 76, prog: [[0, MIN], [8, MAJ], [3, MAJ], [10, MAJ]] },
   fight: { bpm: 112, prog: [[0, MIN], [0, MIN], [8, MAJ], [10, MAJ], [0, MIN], [5, MIN], [8, MAJ], [7, MIN]] },
   boss: { bpm: 134, prog: [[0, MIN], [1, MAJ], [0, MIN], [10, MIN]] } };
+/* Rock pieces, one string per bar and one character per sixteenth. Riffs: 0 = palm-muted root, A to M = ringing power chord
+   that many semitones up (A = root), W V U = 2, 4 or 5 below, - = let it ring. Leads: the same letters as single notes, a to m an octave up. */
+const ROCK = {
+  menu: { bpm: 124, riff: ['A--A--A-W-W-D---', 'A--A--A-F-F-D-W-', 'A--A--A-W-W-D---', 'V---V-W-W---W-W-'],
+    lead: ['', '', 'H---F-D-F---D-A-', 'D---F---H---K---'] },
+  fight: { bpm: 156, riff: ['A-000-00A-00W-A-', 'A-000-00D-A-W-00', 'A-000-00A-00W-A-', 'F--F--D---A-W---', 'V---V-V-W---W-W-', 'A---A-A-A-W-A-D-', 'V---V-V-W---W-W-', 'F--F--F-H--H--H-'],
+    lead: ['', '', '', '', 'a-----K-H---K---', 'd---a-K-H-F-D---', 'a-----K-a---d---', 'f---d-a-K-H-K-a-'] },
+  boss: { bpm: 176, riff: ['A00B00A00G00F-D-', 'A00B00A00D00B-A-', 'A00B00A00G00F-D-', 'I---G---F---B---'],
+    lead: ['', 'm-l-m-h-f-d-b-a-', '', 'a-K-I-H-I-K-a-b-'] } };
+const semis = ch => { const k = 'UV?WXA'.indexOf(ch); return ch >= 'a' ? ch.charCodeAt(0) - 85 : ch < 'A' ? 0 : k >= 0 ? k - 5 : ch.charCodeAt(0) - 65; };
 const TONIC = { quay: 38, frost: 35 }, hz = n => 440 * 2 ** ((n - 69) / 12);
 const music = {
   bus: null, step: 0, next: 0, mode: '', heat: 0,
   /** Hook up to a context; separate from A so it can also be rendered offline for checking. */
   init(c, out, noise) {
-    this.c = c; this.noise = noise; this.bus = c.createGain(); this.bus.gain.value = opts.music ? .8 : 0; this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 14000; this.lp.connect(this.bus); this.bus.connect(out);
+    this.c = c; this.noise = noise; this.bus = c.createGain(); this.bus.gain.value = this.level(); this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 14000; this.lp.connect(this.bus); this.bus.connect(out);
     this.send = c.createGain(); const d = this.delay = c.createDelay(1.5), f = c.createGain(), t = c.createBiquadFilter(); t.type = 'lowpass'; t.frequency.value = 2400; f.gain.value = .42; this.send.connect(d); d.connect(t); t.connect(f); f.connect(d); t.connect(this.lp);
+    // two guitar amps, left and right, and one in the middle for the lead: drive, clip, then a speaker-shaped filter
+    const curve = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = i / 512 - 1; curve[i] = Math.tanh(x * 5 + .25) - Math.tanh(.25); }
+    this.amps = [-.75, .75, 0].map((pan, i) => { const inp = c.createGain(), sh = c.createWaveShaper(), hp = c.createBiquadFilter(), mid = c.createBiquadFilter(), cab = c.createBiquadFilter(), g = c.createGain(); sh.curve = curve; sh.oversample = '2x'; hp.type = 'highpass'; hp.frequency.value = i > 1 ? 260 : 95; mid.type = 'peaking'; mid.frequency.value = i > 1 ? 1500 : 900 + i * 260; mid.gain.value = 5; mid.Q.value = .8; cab.type = 'lowpass'; cab.frequency.value = i > 1 ? 4600 : 3900; cab.Q.value = .9; g.gain.value = i > 1 ? .085 : .10;
+      inp.connect(sh); sh.connect(hp); hp.connect(mid); mid.connect(cab); cab.connect(g); if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(this.lp); } else g.connect(this.lp); if (i > 1) { const w = c.createGain(); w.gain.value = .55; g.connect(w); w.connect(this.send); } return inp; });
   },
+  /** One picked guitar note (several pitches for a chord) into an amp. */
+  pick(amp, notes, t, dur, g, mute, det) {
+    const c = this.c, e = c.createGain(), l = c.createBiquadFilter(); l.type = 'lowpass'; l.frequency.setValueAtTime(mute ? 1500 : 5200, t); l.frequency.exponentialRampToValueAtTime(mute ? 260 : 1900, t + dur); e.gain.setValueAtTime(.0001, t); e.gain.linearRampToValueAtTime(g, t + .003); e.gain.exponentialRampToValueAtTime(g * (mute ? .08 : .5), t + dur * .85); e.gain.linearRampToValueAtTime(.0001, t + dur); l.connect(e); e.connect(this.amps[amp]);
+    notes.forEach((n, i) => { const s = c.createOscillator(); s.type = 'sawtooth'; s.frequency.value = hz(n); s.detune.value = det + i * 2; if (amp > 1 && dur > .25) { const v = c.createOscillator(), vg = c.createGain(); v.frequency.value = 5.6; vg.gain.setValueAtTime(0, t); vg.gain.linearRampToValueAtTime(22, t + dur); v.connect(vg); vg.connect(s.detune); v.start(t); v.stop(t + dur + .02); } s.connect(l); if (!i) s.onended = () => e.disconnect(); s.start(t); s.stop(t + dur + .02); });
+  },
+  rock(mode, step, t, h, key) {
+    const S = ROCK[mode], s = step % 16, bar = floor(step / 16) % S.riff.length, six = 15 / S.bpm, menu = mode === 'menu', boss = mode === 'boss', loud = menu || h > .24, on = str => str[s] === 'x', last = bar === S.riff.length - 1;
+    const held = row => { let n = 1; while (s + n < 16 && row[s + n] === '-') n++; return n * six; }, riff = S.riff[bar], ch = riff[s];
+    if (ch !== '-') {   // rhythm guitars and bass lock to the same riff
+      const mute = ch === '0', n = key + semis(ch), dur = held(riff) * (mute ? .8 : .96);
+      if (loud) for (const a of [0, 1]) this.pick(a, mute ? [n, n + 7] : [n, n + 7, n + 12], t + a * .007, dur, mute ? .30 : .26, mute, a ? 6 : -6);
+      this.osc('sawtooth', hz(n), t, dur, .12, .004, mute ? 500 : 900, { cut2: 220, q: 1.5, hold: .6 }); this.osc('sine', hz(n), t, dur, .10, .004, 0, { hold: .5 });
+    }
+    const lead = S.lead[bar], lc = lead[s]; if (lc && lc !== '-' && (menu || boss || h > .4)) this.pick(2, [key + 24 + semis(lc)], t, held(lead) * .98, .32, false, 0);
+    // drums
+    const fill = last && s > 11 && loud, kick = boss ? 'x.x.x.xxx.x.x.xx' : menu ? 'x.....x.x.x.....' : h > .7 ? 'x.x...xxx.x...x.' : 'x.....x.x.x.....';
+    if (on(loud ? kick : 'x.......x.......')) { this.osc('sine', 165, t, .2, .42, .001, 0, { to: 46, glide: .08 }); this.hit(t, .014, 'highpass', 3000, .16); }
+    if (loud && !fill && on('....x.......x...')) { this.hit(t, .20, 'bandpass', 2100, .42, .5); this.hit(t, .07, 'highpass', 5200, .13); this.osc('triangle', 235, t, .12, .20, .001, 0, { to: 160 }); }
+    if (fill) { this.osc('sine', [250, 210, 165, 125][s - 12], t, .22, .34, .002, 0, { to: 70, glide: .18 }); this.hit(t, .07, 'bandpass', 1700, .22); }
+    else if (s % 2 === 0) this.hit(t, s % 8 === 6 && loud ? .14 : .035, 'highpass', 7800, s % 4 === 0 ? .085 : .055);
+    if (loud && s === 0 && bar % 4 === 0) { this.hit(t, 1.3, 'highpass', 4600, .15); this.hit(t, .5, 'bandpass', 6800, .06, 1.5); }
+  },
+  level() { return opts.music === 'rock' ? .5 : opts.music ? .8 : 0; },
+  bpm(mode) { return (opts.music === 'rock' ? ROCK : SONGS)[mode].bpm; },
   osc(type, f, t, dur, g, atk, cut, o = {}) {
     const c = this.c, s = c.createOscillator(), e = c.createGain(); s.type = type; s.frequency.setValueAtTime(f, t); if (o.to) s.frequency.exponentialRampToValueAtTime(o.to, t + (o.glide || dur)); if (o.det) s.detune.value = o.det; let n = s;
     if (cut) { const l = c.createBiquadFilter(); l.type = 'lowpass'; l.Q.value = o.q || .8; l.frequency.setValueAtTime(cut, t); if (o.cut2) l.frequency.exponentialRampToValueAtTime(o.cut2, t + dur * .8); s.connect(l); n = l; }
@@ -1915,6 +1953,7 @@ const music = {
   hit(t, dur, type, f, g, q = .7) { const c = this.c, s = c.createBufferSource(), l = c.createBiquadFilter(), e = c.createGain(); s.buffer = this.noise; l.type = type; l.frequency.value = f; l.Q.value = q; e.gain.setValueAtTime(g, t); e.gain.exponentialRampToValueAtTime(.0003, t + dur); s.connect(l); l.connect(e); e.connect(this.lp); s.onended = () => e.disconnect(); s.start(t, (f * .00013 + t * 7.3) % 1.5, dur + .02); },
   /** One sixteenth note. h = how hot the fight is, 0 to 1. */
   play(mode, step, t, h, key, cold) {
+    if (opts.music === 'rock') return this.rock(mode, step, t, h, key);
     const S = SONGS[mode], s = step % 16, bar = floor(step / 16), [r, tri] = S.prog[bar % S.prog.length], six = 15 / S.bpm, len = six * 16, root = key + r, R = seeded(hash(mode + step % 128)), menu = mode === 'menu', boss = mode === 'boss', on = str => str[s] === 'x';
     if (s === 0) for (const n of tri) for (const d of [-7, 6]) this.osc('sawtooth', hz(root + n + (n + r > 9 ? 12 : 24)), t, len * 1.12, menu ? .030 : .020, len * .22, menu ? 620 : 460 + h * 900, { det: d, hold: .7, wet: .25 });   // pad
     if (menu) {
@@ -1936,11 +1975,11 @@ const music = {
   tick(dt) {
     if (!A.ctx || A.ctx.state !== 'running' || !opts.music || !opts.sound) return; if (!this.bus) this.init(A.ctx, A.master, A.noise);
     const now = A.ctx.currentTime, st = game.state, calm = st === 'menu' || st === 'over' || st === 'load', mode = calm ? 'menu' : game.boss ? 'boss' : 'fight', want = calm ? 0 : game.train ? .3 : game.phase ? .2 : boss_(mode) ? .95 : min(1, .28 + min(game.wave, 10) * .045 + game.alive * .035);
-    this.heat = damp(this.heat, want, want > this.heat ? 1.2 : .7, dt); if (mode !== this.mode) { this.mode = mode; this.step = 0; this.next = max(now + .06, min(this.next, now + .3)); this.delay.delayTime.value = 45 / SONGS[mode].bpm; if (mode === 'boss') this.heat = .95; }
+    this.heat = damp(this.heat, want, want > this.heat ? 1.2 : .7, dt); if (mode !== this.mode || opts.music !== this.style) { this.mode = mode; this.style = opts.music; this.step = 0; this.next = max(now + .06, min(this.next, now + .3)); this.delay.delayTime.value = 45 / this.bpm(mode); if (mode === 'boss') this.heat = .95; }
     this.lp.frequency.setTargetAtTime(st === 'perk' ? 520 : player.dead ? 380 : !calm && player.hp < 32 ? 1100 : 14000, now, .12);
-    if (this.next < now) this.next = now + .05; while (this.next < now + .18) { this.play(this.mode, this.step++, this.next, this.heat, TONIC[mapId], mapId === 'frost'); this.next += 15 / SONGS[this.mode].bpm; }
+    if (this.next < now) this.next = now + .05; while (this.next < now + .18) { this.play(this.mode, this.step++, this.next, this.heat, TONIC[mapId], mapId === 'frost'); this.next += 15 / this.bpm(this.mode); }
   },
-  apply() { this.bus?.gain.setTargetAtTime(opts.music ? .8 : 0, A.ctx.currentTime, .08); } };
+  apply() { this.bus?.gain.setTargetAtTime(this.level(), A.ctx.currentTime, .08); } };
 const boss_ = m => m === 'boss';
 // browsers only allow sound after a touch, so the title music starts with the first one
 for (const n of ['pointerup', 'keydown']) addEventListener(n, () => { if (game.state === 'menu') A.init(); });
@@ -2115,10 +2154,11 @@ const show = s => { document.body.dataset.s = s; document.body.classList.remove(
 function setGo(a, b = '') { el.go.children[0].textContent = a; el.go.children[1].textContent = b; }
 function veil(title, msg, go) { dropStick(); input.fire = false; input.keys.clear(); el.ttl.textContent = title; el.msg.textContent = msg; el.msg.className = ''; setGo(go); el.veil.classList.remove('off'); }
 function pause() { if (game.state === 'play' && !player.dead) { game.state = 'pause'; veil('Paused', `Wave ${game.wave}, ${game.score.toLocaleString('en-US')} points\n${player.gun.name}`, 'Resume'); show('pause'); drawOpts(); } A.ctx?.suspend(); }
-const OPTS = () => [['assist', opts.assist === 'light' ? 'Light' : 'Medium', 'Aim assist', opts.assist === 'light' ? 'medium' : 'light'], ['sound', opts.sound ? 'On' : 'Off', 'Sound', !opts.sound], ['music', opts.music ? 'On' : 'Off', 'Music', !opts.music], ['vibe', opts.vibe ? 'On' : 'Off', 'Vibration', !opts.vibe]];
+const nextMusic = () => opts.music === 'rock' ? 'synth' : opts.music ? false : 'rock';
+const OPTS = () => [['assist', opts.assist === 'light' ? 'Light' : 'Medium', 'Aim assist', opts.assist === 'light' ? 'medium' : 'light'], ['sound', opts.sound ? 'On' : 'Off', 'Sound', !opts.sound], ['music', opts.music === 'rock' ? 'Rock' : opts.music ? 'Synth' : 'Off', 'Music', nextMusic()], ['vibe', opts.vibe ? 'On' : 'Off', 'Vibration', !opts.vibe]];
 function drawOpts() { OPTS().forEach(([, a, b], i) => { const e = $(['oAssist', 'oSound', 'oMusic', 'oVibe'][i]), s = document.createElement('span'); e.textContent = a; s.textContent = b; e.append(s); }); }
 function setOpt(k, v) { opts[k] = v; try { localStorage.setItem('bwq-opts', JSON.stringify(opts)); } catch {} if (A.master) A.master.gain.value = opts.sound ? .85 : 0; music.apply(); drawOpts(); }
-$('oAssist').onclick = () => setOpt('assist', opts.assist === 'light' ? 'medium' : 'light'); $('oSound').onclick = () => setOpt('sound', !opts.sound); $('oMusic').onclick = () => setOpt('music', !opts.music); $('oVibe').onclick = () => setOpt('vibe', !opts.vibe); const drop = () => { if (game.train) game.score = game.scrap = game.kills = 0; bankRun(); }; $('oRestart').onclick = () => { drop(); game.state = 'over'; lastEnd = 0; start(game.daily); }; $('pause').onclick = pause; $('quit').onclick = () => { drop(); game.daily = ''; A.ctx?.resume(); home(); };
+$('oAssist').onclick = () => setOpt('assist', opts.assist === 'light' ? 'medium' : 'light'); $('oSound').onclick = () => setOpt('sound', !opts.sound); $('oMusic').onclick = () => setOpt('music', nextMusic()); $('oVibe').onclick = () => setOpt('vibe', !opts.vibe); const drop = () => { if (game.train) game.score = game.scrap = game.kills = 0; bankRun(); }; $('oRestart').onclick = () => { drop(); game.state = 'over'; lastEnd = 0; start(game.daily); }; $('pause').onclick = pause; $('quit').onclick = () => { drop(); game.daily = ''; A.ctx?.resume(); home(); };
 const line = (a, b, cls = '') => { const d = document.createElement('div'); d.className = 'line'; const x = document.createElement('span'), y = document.createElement('b'); x.textContent = a; y.textContent = b; y.className = cls; d.append(x, y); return d; };
 const meter = (k, done) => { const d = document.createElement('div'); d.className = 'meter' + (done ? ' done' : ''); const i = document.createElement('i'); i.style.transform = `scaleX(${clamp(k)})`; d.append(i); return d; };
 const missionRows = list => list.flatMap(m => [line(MISSIONS[m.k][0](m.goal), m.n >= m.goal ? `+${m.pay} scrap` : `${m.n}/${m.goal}`, m.n >= m.goal ? 'gold' : ''), meter(m.n / m.goal, m.n >= m.goal)]);
@@ -2233,7 +2273,7 @@ function loop(now) {
 await progress(.92); game.state = 'load'; resize(); player.reset(); player.yaw = .25;
 for (const e of foes) { e.rig.root.visible = true; e.rig.pose(.01); } reticle.visible = shock.visible = true; for (const m of meds) m.m.visible = true; smoke(0, 1, 0, 0, 0, 0, .1, 1, 1, .1, .1); ribbons.add(0, 1, 0, 1, 1, 0, .01, 1, 1, 1, 1); game.state = 'menu'; frame(.016, .016);
 clearField(); reticle.visible = shock.visible = false; window.__booted = true;
-if (DEBUG) window.__g = { music, train, SONGS, hash, setMap, pickMap, postRun, flushScores, callsign, dayMap, standing, home, SPAWNS, get mapId() { return mapId; }, save, store, strikes, strike, perfectDodge, offerPerks, bankRun, openPanel, twistOf, TWISTS, track, UPGRADES, PERKS, OUTFITS, wear, fuses, explode, nav: { buildField, follow, step, clear }, WEAPONS, dpsOf, weaponAt, meds, dropMed, drums, hurtDrum, opts, solids, blockedWide, pause, game, player, foes, input, cam, camera, frame, start, nextWave, renderer, A, spots, solids, LAMPS, blocked, coverPts, scene, sun, hemi, grade, bloom, QUALITY, get ql() { return ql; } };
+if (DEBUG) window.__g = { music, train, SONGS, ROCK, hash, setMap, pickMap, postRun, flushScores, callsign, dayMap, standing, home, SPAWNS, get mapId() { return mapId; }, save, store, strikes, strike, perfectDodge, offerPerks, bankRun, openPanel, twistOf, TWISTS, track, UPGRADES, PERKS, OUTFITS, wear, fuses, explode, nav: { buildField, follow, step, clear }, WEAPONS, dpsOf, weaponAt, meds, dropMed, drums, hurtDrum, opts, solids, blockedWide, pause, game, player, foes, input, cam, camera, frame, start, nextWave, renderer, A, spots, solids, LAMPS, blocked, coverPts, scene, sun, hemi, grade, bloom, QUALITY, get ql() { return ql; } };
 home(); cam.orbit = 0; document.body.classList.add('fresh'); await progress(1); $('doors').classList.add('open');
 requestAnimationFrame(t => { last = t; loop(t); });
 </script>

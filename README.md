@@ -56,7 +56,8 @@ can still post a believable false one. Delete it in the D1 console.
 
 ## Music and training
 
-Music is played live by `music` from the chord tables in `SONGS`; layers come in as the fight heats up. The first run opens
+Music is played live by `music`: the rock soundtrack from the riffs in `ROCK`, the synth one from the chords in `SONGS`. Layers
+come in as the fight heats up. The Music setting switches between Rock, Synth and Off. The first run opens
 with the lessons in `LESSONS`. They can be replayed from Settings. While `#debug` is on, add `train` to see them.
 
 ## Android app
